@@ -143,7 +143,17 @@ If the label still overflows: reduce `px`, drop font size, shorten copy, or resh
 
 ## §6 Wide tables → card-per-row on mobile
 
-Never horizontally scroll a data table. Transform it: each row becomes a card, column headers move inline above each value.
+Don't horizontally scroll a data table. Transform it: each row becomes a card, column headers move inline above each value.
+
+**Exception — comparison tables.** When people read across rows to compare, as in pricing plans, feature matrices or spreadsheets, keep the table. Pin the first column, let the table scroll sideways inside its own frame, and never let the page itself scroll sideways:
+
+```jsx
+<div className="w-full overflow-x-auto">
+  <table className="min-w-[640px] w-full">
+    {/* first cell of each row: sticky left-0 z-10 bg-[var(--surface)] */}
+  </table>
+</div>
+```
 
 ```jsx
 {/* Desktop */}
@@ -316,3 +326,88 @@ Any text input (search bars, email/text fields, textareas) rendered below 16px c
 4. Never hardcode a value smaller than 16px via inline `style={{ fontSize: ... }}` on mobile under any circumstance — this is a hard floor, not a default to be overridden. (Inline styles also beat any responsive class.)
 
 If the project's base input component(s) already encode this pattern, treat any new or sibling text-input component the same way: build the 16px-mobile floor into the component's own default styling, don't rely on every caller remembering to add it.
+
+## §15 Full-height screens and the on-screen keyboard
+
+On a phone, `100vh` is the screen height with the browser toolbar hidden, so the bottom of a `h-screen` page starts under the toolbar. Full-height screens use `dvh`, which follows the toolbar: `min-h-dvh` in Tailwind 3.4+, or `min-height: 100vh; min-height: 100dvh;` in CSS. Heroes that shouldn't jump as the toolbar hides use `svh`.
+
+When the keyboard opens, a fixed bottom bar such as a Send or Pay button must stay above it.
+
+- **Android Chrome:** add `interactive-widget=resizes-content` to the viewport meta tag. The page then shrinks with the keyboard and a `dvh` layout keeps the bar visible.
+- **iOS Safari:** ignores that setting and never shrinks `dvh`. Read the keyboard height from `window.visualViewport` and lift the bar by it:
+
+```jsx
+useEffect(() => {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const update = () => {
+    const kb = window.innerHeight - vv.height - vv.offsetTop;
+    document.documentElement.style.setProperty("--kb", `${kb > 120 ? kb : 0}px`);
+  };
+  update();
+  vv.addEventListener("resize", update);
+  vv.addEventListener("scroll", update);
+  return () => {
+    vv.removeEventListener("resize", update);
+    vv.removeEventListener("scroll", update);
+  };
+}, []);
+
+<div className="fixed inset-x-0 bottom-[var(--kb,0px)] pb-[max(12px,env(safe-area-inset-bottom))]">…</div>
+```
+
+The 120px threshold ignores the toolbar sliding, which is not a keyboard. Check whether the project already has a keyboard hook before adding one. Hide a bottom tab bar while the keyboard is open. Never set a height from `window.innerHeight` once at load: it goes wrong as soon as the toolbar moves.
+
+## §16 Components that sit in different places — container queries
+
+A card, table or form placed in both the main column and a narrow side panel gets the wrong layout from `md:` and `lg:`, because those read the screen width, not the room the component has. Let the component read its own wrapper instead:
+
+```jsx
+<div className="@container w-full">
+  <div className="flex flex-col @[480px]:flex-row gap-[16px]">…</div>
+</div>
+```
+
+- Tailwind v4 has `@container` built in. Tailwind v3 needs the `@tailwindcss/container-queries` plugin.
+- Pick the width where the content actually stops fitting, using `@[480px]:` style values, not a device width.
+- An element can't query itself: `@container` goes on the wrapper, the `@…:` variants go on the children.
+- The wrapper needs a width of its own. Inside an auto-width flex item it collapses to zero, so give it `w-full` or `flex-1 min-w-0`.
+- Keep `md:` and `lg:` for the page shell: sidebar, header, overall grid.
+
+## §17 Nothing scrolls sideways
+
+Every screen must fit 320px wide without sideways scroll. The usual causes:
+
+- **Flex and grid children that hold text** need `min-w-0`, and grid tracks `minmax(0,1fr)` instead of `1fr`. Without it one long word pushes the whole layout wider, and `truncate` does nothing.
+- **Long unbroken strings** such as URLs, emails, wallet addresses and hashes need `[overflow-wrap:anywhere]`, or `wrap-anywhere` in Tailwind 4.1+.
+- **Fixed widths over 320px:** `w-[480px]` becomes `w-full max-w-[480px]`. A `min-w-[400px]` only applies from a breakpoint up: `md:min-w-[400px]`.
+
+Quick check at 320px in the browser console: `document.documentElement.scrollWidth > document.documentElement.clientWidth` is `true` when the page scrolls sideways. Tables from §6, maps and code blocks may scroll inside their own frame. The page never does.
+
+## §18 Never block zoom
+
+People with poor eyesight pinch to zoom. The viewport meta tag must not stop them:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1">
+```
+
+Remove `maximum-scale=1` and `user-scalable=no` wherever they appear. In Next.js, remove `maximumScale: 1` and `userScalable: false` from `export const viewport`. These are usually added to stop iOS zooming into a field; fix the field's font size instead, per §14. A map or canvas that handles its own pinch gets `touch-action: none` on that element, not on the page.
+
+## §19 Navigation across sizes
+
+A sidebar changes shape in steps. Each step keeps the same destinations in the same order. Reuse the project's nav component.
+
+| Width | Shape | Rules |
+|---|---|---|
+| Desktop | Sidebar, 200–240px | Icons and labels |
+| Tablet, or when the main content would get too narrow | Icon rail, ~56–64px | Labels hidden; a tooltip names each icon on hover and focus; the active item keeps its fill; each icon has an `aria-label` |
+| Phone, 5 destinations or fewer | Bottom tab bar | Icon over a short label, never icons alone; ~49–56px tall plus the safe area from §10; hidden while the keyboard is open, per §15 |
+| Phone, more than 5 or nested | Drawer | A menu button in the header; slides in from the left, at most 85% of the width and 320px, with a backdrop |
+
+```jsx
+<nav className="hidden md:flex md:w-[64px] lg:w-[240px] …">…</nav>
+<nav className="md:hidden fixed inset-x-0 bottom-0 grid grid-cols-5 pb-[max(8px,env(safe-area-inset-bottom))]">…</nav>
+```
+
+Page content behind a fixed tab bar needs matching bottom padding, as in §10.

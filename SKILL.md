@@ -1,7 +1,7 @@
 ---
 name: responsive-design
 description: Adapt desktop-first designs to tablet and mobile by progressively reducing paddings, font sizes, gaps, and restructuring layouts (e.g. columns stacking, side-by-side rows becoming vertical) so each screen size looks designed for it, not just scaled down. Use when the user mentions responsive design, mobile layout, mobile view, "looks broken on mobile", image cropping at small widths, banner/hero needs responsive treatment, or wants a desktop-only design to work on smaller devices.
-version: 2.0.0
+version: 2.1.0
 user-invocable: true
 argument-hint: "[target component or page]"
 ---
@@ -36,7 +36,7 @@ tokens — translate them through the project config.
 | 3 | Sticky side panel → sticky bottom section (+ collapsible header) | desktop right rail with a primary action |
 | 4 | Full-bleed images via negative margins | hero/banner inside a padded container |
 | 5 | Pills/badges: `whitespace-nowrap shrink-0`, never wrap | any tag/badge/chip |
-| 6 | Wide tables → card-per-row stack | data tables that would h-scroll |
+| 6 | Wide tables → card-per-row stack. Comparison tables stay tables and scroll inside their own frame | data tables that would h-scroll |
 | 7 | Touch targets ≥ 44×44px — grow the hit area, not the painted box | all interactive elements |
 | 8 | Text-over-image: cap text ~70%, left gradient, `object-position` per breakpoint | left text + right/bg image |
 | 9 | Dev panels/FABs must not collide with mobile content | screens with dev tooling |
@@ -45,6 +45,11 @@ tokens — translate them through the project config.
 | 12 | Responsive image files (`srcset` / `<picture>`), not just crops | heroes, banners, large photos |
 | 13 | Tall modals: cap height in `dvh`, scroll only the body (`min-h-0`!), pin the CTA | modal content taller than viewport |
 | 14 | Text inputs ≥ 16px on mobile — fix the **shared component**, never the call site | any screen touching a text input |
+| 15 | Full-height screens use `dvh`; a bottom bar or composer stays above the on-screen keyboard | chat, checkout, forms with a bottom action |
+| 16 | A component that sits in a main column and a side panel changes shape with a container query, not a viewport breakpoint | reused cards, tables, forms |
+| 17 | No sideways scroll: `min-w-0` on flex and grid children, long URLs and addresses wrap, no fixed widths over 320px | every screen |
+| 18 | Never block zoom: no `maximum-scale=1`, no `user-scalable=no` | the viewport meta tag |
+| 19 | Navigation: sidebar → icon rail → bottom tab bar of 5 or fewer, or a drawer for more | app shells with a sidebar |
 
 ## Workflow
 
@@ -54,7 +59,7 @@ tokens — translate them through the project config.
 4. For text-over-image: apply §8's full 3-part pattern.
 5. **If the target touches or renders a text input** (search bar, email/text field, textarea): check its mobile font size (§14) every time, even if the input itself isn't the reason you're in this file. Fix it in the shared component if it's under 16px — don't skip this because the input wasn't the primary target.
 6. For mobile-only refinements, preserve the approved desktop layout with breakpoint-scoped changes. After changing typography or countdown width, recheck wrapping and vertical density on mobile, and confirm the desktop layout has not regressed.
-7. Verify at ~390px (mobile), ~768px (tablet), ≥1280px (desktop) — in the browser, or by the project's own verification rule if its config/CLAUDE.md sets one. In the browser, use the iframe method in `browser-screenshot` for every width. Never resize the window.
+7. Verify at ~320px and ~390px (mobile), ~768px (tablet), ≥1280px (desktop) — in the browser, or by the project's own verification rule if its config/CLAUDE.md sets one. In the browser, use the iframe method in `browser-screenshot` for every width. Never resize the window. At 320px nothing may scroll sideways (§17).
 
 ## Quick Reference
 
